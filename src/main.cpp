@@ -40,6 +40,7 @@ void paint(HWND w){PAINTSTRUCT ps;HDC d=BeginPaint(w,&ps);RECT c;GetClientRect(w
  HPEN p=CreatePen(PS_SOLID,1,RGB(34,34,38));auto o=SelectObject(d,p);MoveToEx(d,SIDE-1,0,nullptr);LineTo(d,SIDE-1,height);SelectObject(d,o);DeleteObject(p);
  brand(d);navigation(d);if(selected==0)home(d);else{txt(d,SIDE+36,38,items[selected],titleFont,RGB(245,245,247));txt(d,SIDE+36,82,L"This section will be built step by step.",navFont,muted);}EndPaint(w,&ps);}
 LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){switch(m){
+ case WM_PAINT:paint(w);return 0;
  case WM_CREATE:brandFont=CreateFontW(25,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");navFont=CreateFontW(15,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(24,0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");SetTimer(w,1,45,nullptr);return 0;
  case WM_TIMER:shimmer=(shimmer+3)%145;InvalidateRect(w,nullptr,FALSE);return 0;
  case WM_SIZE:InvalidateRect(w,nullptr,TRUE);return 0;
