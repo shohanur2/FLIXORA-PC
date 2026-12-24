@@ -39,12 +39,12 @@ void paint(HWND w){PAINTSTRUCT ps;HDC d=BeginPaint(w,&ps);RECT c;GetClientRect(w
  brand(d);navigation(d);if(selected==0)home(d);else{txt(d,SIDE+36,38,items[selected],titleFont,RGB(245,245,247));txt(d,SIDE+36,82,L"This section will be built step by step.",navFont,muted);}EndPaint(w,&ps);}
 LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){switch(m){
  case WM_PAINT:paint(w);return 0;
- case WM_CREATE:flixora_home::start();brandFont=CreateFontW(25,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");navFont=CreateFontW(15,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(24,0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");SetTimer(w,1,90,nullptr);return 0;
- case WM_TIMER:shimmer=(shimmer+4)%132;{RECT r{76,20,214,58};InvalidateRect(w,&r,FALSE);RECT content{SIDE,0,width,height};InvalidateRect(w,&content,FALSE);}return 0;
+ case WM_CREATE:flixora_home::start();SetTimer(w,2,500,nullptr);brandFont=CreateFontW(25,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");navFont=CreateFontW(15,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(24,0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");SetTimer(w,1,90,nullptr);return 0;
+ case WM_TIMER:if(a==1){shimmer=(shimmer+4)%132;RECT r{76,20,214,58};InvalidateRect(w,&r,FALSE);}else if(a==2){RECT content{SIDE,0,width,height};InvalidateRect(w,&content,FALSE);}return 0;
  case WM_SIZE:InvalidateRect(w,nullptr,TRUE);return 0;
  case WM_LBUTTONUP:{int x=GET_X_LPARAM(b),y=GET_Y_LPARAM(b);if(x<SIDE&&y>=104&&y<389){selected=(y-104)/57;InvalidateRect(w,nullptr,FALSE);}return 0;}
  case WM_ERASEBKGND:return 1;
- case WM_DESTROY:KillTimer(w,1);DeleteObject(brandFont);DeleteObject(navFont);DeleteObject(titleFont);PostQuitMessage(0);return 0;
+ case WM_DESTROY:KillTimer(w,1);KillTimer(w,2);DeleteObject(brandFont);DeleteObject(navFont);DeleteObject(titleFont);PostQuitMessage(0);return 0;
  }return DefWindowProcW(w,m,a,b);}
 }
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int show){SetProcessDPIAware();WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=h;wc.lpszClassName=CLASS_NAME;wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_WINDOW+1);wc.style=CS_HREDRAW|CS_VREDRAW;if(!RegisterClassW(&wc))return 1;HWND w=CreateWindowExW(0,CLASS_NAME,L"FLIXORA",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,h,nullptr);if(!w)return 1;ShowWindow(w,show);UpdateWindow(w);MSG m;while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}return (int)m.wParam;}
