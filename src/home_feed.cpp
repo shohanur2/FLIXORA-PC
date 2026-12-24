@@ -12,6 +12,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <shlobj.h>
 #pragma comment(lib,"winhttp.lib")
