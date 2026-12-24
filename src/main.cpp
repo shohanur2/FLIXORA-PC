@@ -31,7 +31,7 @@ void brand(HDC d){
  Gdiplus::LinearGradientBrush shine(Gdiplus::PointF(startX,20),Gdiplus::PointF(startX+170.0f,52),Gdiplus::Color(255,140,100,23),Gdiplus::Color(255,140,100,23));
  Gdiplus::Color shineColors[5]={Gdiplus::Color(255,140,100,23),Gdiplus::Color(255,255,215,106),Gdiplus::Color(255,255,246,213),Gdiplus::Color(255,255,215,106),Gdiplus::Color(255,140,100,23)};
  Gdiplus::REAL shinePositions[5]={0.0f,0.25f,0.5f,0.75f,1.0f};
- Gdiplus::ColorBlend blend;blend.Colors=shineColors;blend.Positions=shinePositions;blend.Count=5;shine.SetInterpolationColors(&blend);
+ shine.SetInterpolationColors(shineColors,shinePositions,5);
  logo.FillPath(&shine,&word);
  txt(d,79,52,L"ENTERTAINMENT",navFont,muted);
 }
@@ -41,18 +41,17 @@ void navigation(HDC d){
 }
 void home(HDC d){ flixora_home::draw(d,SIDE+34,width-34,height); }
 void paint(HWND w){
- PAINTSTRUCT ps;HDC target=BeginPaint(w,&ps);RECT c;GetClientRect(w,&c);width=c.right;height=c.bottom;
- HDC d=CreateCompatibleDC(target);HBITMAP bitmap=CreateCompatibleBitmap(target,std::max(1,width),std::max(1,height));HGDIOBJ oldBitmap=SelectObject(d,bitmap);
+ PAINTSTRUCT ps;HDC d=BeginPaint(w,&ps);RECT c;GetClientRect(w,&c);width=c.right;height=c.bottom;
  fill(d,c,bg);RECT s{0,0,SIDE,height};fill(d,s,panel);
  HPEN p=CreatePen(PS_SOLID,1,RGB(34,34,38));auto o=SelectObject(d,p);MoveToEx(d,SIDE-1,0,nullptr);LineTo(d,SIDE-1,height);SelectObject(d,o);DeleteObject(p);
  brand(d);navigation(d);if(selected==0)home(d);else{txt(d,SIDE+36,38,items[selected],titleFont,RGB(245,245,247));txt(d,SIDE+36,82,L"This section will be built step by step.",navFont,muted);}
- BitBlt(target,0,0,width,height,d,0,0,SRCCOPY);SelectObject(d,oldBitmap);DeleteObject(bitmap);DeleteDC(d);EndPaint(w,&ps);
+ EndPaint(w,&ps);
 }
 LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){switch(m){
  case WM_PAINT:paint(w);return 0;
  case WM_CREATE:{
   wchar_t exe[MAX_PATH]{};GetModuleFileNameW(nullptr,exe,MAX_PATH);std::wstring fontPath(exe);auto slash=fontPath.find_last_of(L"\\\\/");fontPath=fontPath.substr(0,slash+1)+L"black_ops_one_regular.ttf";
-  if(brandFontCollection.AddFontFile(fontPath.c_str())==Gdiplus::Ok){brandFontFamily=new Gdiplus::FontFamily();if(brandFontCollection.GetFamily(0,brandFontFamily)!=Gdiplus::Ok){delete brandFontFamily;brandFontFamily=nullptr;}}
+  if(brandFontCollection.AddFontFile(fontPath.c_str())==Gdiplus::Ok){brandFontFamily=new Gdiplus::FontFamily(L"Black Ops One",&brandFontCollection);if(brandFontFamily->GetLastStatus()!=Gdiplus::Ok){delete brandFontFamily;brandFontFamily=nullptr;}}
   flixora_home::start();SetTimer(w,2,40,nullptr);brandFont=CreateFontW(25,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");navFont=CreateFontW(15,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(24,0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");SetTimer(w,1,40,nullptr);return 0;}
  case WM_TIMER:if(a==1){shimmer=(shimmer+3)%132;RECT r{76,20,214,58};InvalidateRect(w,&r,FALSE);}else if(a==2){RECT content{SIDE,0,width,height};InvalidateRect(w,&content,FALSE);}return 0;
  case WM_MOUSEWHEEL:if(selected==0){flixora_home::scroll(GET_WHEEL_DELTA_WPARAM(a));InvalidateRect(w,nullptr,FALSE);}return 0;
@@ -64,4 +63,4 @@ LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){switch(m){
  case WM_DESTROY:KillTimer(w,1);KillTimer(w,2);flixora_home::stop();if(brandFontFamily){delete brandFontFamily;brandFontFamily=nullptr;}DeleteObject(brandFont);DeleteObject(navFont);DeleteObject(titleFont);PostQuitMessage(0);return 0;
  }return DefWindowProcW(w,m,a,b);}
 }
-int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int show){SetProcessDPIAware();WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=h;wc.lpszClassName=CLASS_NAME;wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_WINDOW+1);wc.style=CS_HREDRAW|CS_VREDRAW;if(!RegisterClassW(&wc))return 1;HWND w=CreateWindowExW(0,CLASS_NAME,L"FLIXORA",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,h,nullptr);if(!w)return 1;ShowWindow(w,show);UpdateWindow(w);MSG m;while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}return (int)m.wParam;}
+int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int show){SetProcessDPIAware();WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=h;wc.lpszClassName=CLASS_NAME;wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_WINDOW+1);wc.style=CS_HREDRAW|CS_VREDRAW;if(!RegisterClassW(&wc))return 1;MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(MonitorFromPoint(POINT{0,0},MONITOR_DEFAULTTOPRIMARY),&mi);HWND w=CreateWindowExW(WS_EX_APPWINDOW,CLASS_NAME,L"FLIXORA",WS_POPUP,mi.rcMonitor.left,mi.rcMonitor.top,mi.rcMonitor.right-mi.rcMonitor.left,mi.rcMonitor.bottom-mi.rcMonitor.top,nullptr,nullptr,h,nullptr);if(!w)return 1;ShowWindow(w,SW_SHOW);SetForegroundWindow(w);UpdateWindow(w);MSG m;while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}return (int)m.wParam;}
