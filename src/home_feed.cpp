@@ -94,7 +94,9 @@ void load(){
   if(featured.empty())for(auto const& s:next)for(auto const& m:s.items)if(!m.backdrop.empty())featured.push_back(m);
   std::vector<Media> unique;for(auto const& m:featured)if(std::none_of(unique.begin(),unique.end(),[&](auto const& x){return x.id==m.id;}))unique.push_back(m);
   {std::lock_guard<std::mutex> l(gate);sections=std::move(next);heroes=std::move(unique);}
-  std::vector<std::wstring> urls;{std::lock_guard<std::mutex> l(gate);for(auto const& m:heroes){urls.push_back(m.cover.empty()?m.backdrop:m.cover);if(urls.size()>=8)break;}for(auto const& s:sections){for(auto const& m:s.items){if(!m.cover.empty())urls.push_back(m.cover);if(urls.size()>=40)break;}if(urls.size()>=40)break;}}\n  std::vector<std::wstring> uniqueUrls;for(auto const& u:urls)if(!u.empty()&&std::find(uniqueUrls.begin(),uniqueUrls.end(),u)==uniqueUrls.end())uniqueUrls.push_back(u);\n  std::atomic<size_t> nextImage{0};std::vector<std::thread> imageWorkers;const size_t workerCount=std::min<size_t>(4,uniqueUrls.size());for(size_t n=0;n<workerCount;++n)imageWorkers.emplace_back([&]{for(;;){size_t i=nextImage.fetch_add(1);if(i>=uniqueUrls.size()||stopping)break;fetchImage(uniqueUrls[i]);}});for(auto& worker:imageWorkers)if(worker.joinable())worker.join();
+  std::vector<std::wstring> urls;{std::lock_guard<std::mutex> l(gate);for(auto const& m:heroes){urls.push_back(m.cover.empty()?m.backdrop:m.cover);if(urls.size()>=8)break;}for(auto const& s:sections){for(auto const& m:s.items){if(!m.cover.empty())urls.push_back(m.cover);if(urls.size()>=40)break;}if(urls.size()>=40)break;}}
+  std::vector<std::wstring> uniqueUrls;for(auto const& u:urls)if(!u.empty()&&std::find(uniqueUrls.begin(),uniqueUrls.end(),u)==uniqueUrls.end())uniqueUrls.push_back(u);
+  std::atomic<size_t> nextImage{0};std::vector<std::thread> imageWorkers;const size_t workerCount=std::min<size_t>(4,uniqueUrls.size());for(size_t n=0;n<workerCount;++n)imageWorkers.emplace_back([&]{for(;;){size_t i=nextImage.fetch_add(1);if(i>=uniqueUrls.size()||stopping)break;fetchImage(uniqueUrls[i]);}});for(auto& worker:imageWorkers)if(worker.joinable())worker.join();
  }catch(...){}
 }
 void image(HDC dc,const std::wstring& url,RECT r,bool crop=true,float opacity=1.0f){
@@ -169,7 +171,10 @@ void draw(HDC dc,int l,int r,int bottom){
   rowScroll[row]+=(rowScrollTarget[row]-rowScroll[row])*0.28f;
   if(std::abs(rowScrollTarget[row]-rowScroll[row])<0.5f)rowScroll[row]=rowScrollTarget[row];
   int posterTop=y+39;int rowClip=SaveDC(dc);IntersectClipRect(dc,rowLeft,posterTop-3,rowRight,posterTop+posterH+31);
-  if(y+39+posterH+24<visibleTop||y>visibleBottom){y+=39+posterH+24+24;row++;continue;}\n  size_t first=(size_t)std::max(0.0f,std::floor((rowScroll[row]-(float)posterW)/(float)step));size_t last=(size_t)std::min((double)sec.items.size(),std::ceil((rowScroll[row]+(float)(rowRight-rowLeft)+(float)posterW)/(float)step));\n  static HFONT posterFont=CreateFontW(11,0,0,0,FW_MEDIUM,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");HGDIOBJ oldPosterFont=SelectObject(dc,posterFont);\n  for(size_t i=first;i<last;++i){
+  if(y+39+posterH+24<visibleTop||y>visibleBottom){y+=39+posterH+24+24;row++;continue;}
+  size_t first=(size_t)std::max(0.0f,std::floor((rowScroll[row]-(float)posterW)/(float)step));size_t last=(size_t)std::min((double)sec.items.size(),std::ceil((rowScroll[row]+(float)(rowRight-rowLeft)+(float)posterW)/(float)step));
+  static HFONT posterFont=CreateFontW(11,0,0,0,FW_MEDIUM,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");HGDIOBJ oldPosterFont=SelectObject(dc,posterFont);
+  for(size_t i=first;i<last;++i){
    const auto& m=sec.items[i];float center=(float)rowLeft+(float)i*step-rowScroll[row]+posterW*0.5f;
    float viewportCenter=(rowLeft+rowRight)*0.5f,halfViewport=std::max(1.0f,(rowRight-rowLeft)*0.5f);
    float distance=std::clamp((center-viewportCenter)/halfViewport,-1.0f,1.0f);
