@@ -12,6 +12,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Rust targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc, i686-pc-windows-msvc
+
+      - name: Build the same native content core for Windows
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/devfahim00/SparkBoxCore.git third_party/SparkBoxCore
+          cargo build --release -p sparkbox-ffi --target x86_64-pc-windows-msvc --manifest-path third_party/SparkBoxCore/Cargo.toml
+          cargo build --release -p sparkbox-ffi --target i686-pc-windows-msvc --manifest-path third_party/SparkBoxCore/Cargo.toml
+
       - name: Configure x64
         run: cmake -S . -B build-x64 -A x64
       - name: Build x64
@@ -26,6 +38,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/x64, dist/x86 | Out-Null
+          Copy-Item third_party/SparkBoxCore/target/x86_64-pc-windows-msvc/release/sparkbox_ffi.dll dist/x64/sparkbox_ffi.dll
+          Copy-Item third_party/SparkBoxCore/target/i686-pc-windows-msvc/release/sparkbox_ffi.dll dist/x86/sparkbox_ffi.dll
           Copy-Item build-x64/Release/FLIXORA-PC.exe dist/x64/FLIXORA-PC.exe
           Copy-Item build-x86/Release/FLIXORA-PC.exe dist/x86/FLIXORA-PC.exe
 
