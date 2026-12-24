@@ -5,20 +5,42 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: windows-2022
-    strategy:
-      matrix:
-        arch: [Win32, x64]
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S . -B build -A ${{ matrix.arch }}
-      - name: Build
-        run: cmake --build build --config Release
-      - name: Upload executable
+
+      - name: Configure x64
+        run: cmake -S . -B build-x64 -A x64
+      - name: Build x64
+        run: cmake --build build-x64 --config Release
+
+      - name: Configure Win32
+        run: cmake -S . -B build-x86 -A Win32
+      - name: Build Win32
+        run: cmake --build build-x86 --config Release
+
+      - name: Prepare universal package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/x64, dist/x86 | Out-Null
+          Copy-Item build-x64/Release/FLIXORA-PC.exe dist/x64/FLIXORA-PC.exe
+          Copy-Item build-x86/Release/FLIXORA-PC.exe dist/x86/FLIXORA-PC.exe
+          @"
+          FLIXORA PC Universal
+          ====================
+
+          x64/FLIXORA-PC.exe : 64-bit Windows
+          x86/FLIXORA-PC.exe : 32-bit Windows
+
+          Choose the executable matching your Windows system.
+          "@ | Set-Content dist/README.txt
+          Compress-Archive -Path dist/* -DestinationPath FLIXORA-PC-Universal.zip -Force
+
+      - name: Upload single universal package
         uses: actions/upload-artifact@v4
         with:
-          name: FLIXORA-PC-${{ matrix.arch }}
-          path: build/Release/FLIXORA-PC.exe
+          name: FLIXORA-PC-Universal
+          path: FLIXORA-PC-Universal.zip
