@@ -25,15 +25,15 @@ std::vector<Media> heroes;
 std::wstring cacheRoot;
 ULONG_PTR gdipToken=0;
 bool loading=false;
-std::wstring widen(const std::string& s){if(s.empty())return {};int n=MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,nullptr,0);std::wstring o(n? n-1:0,L'\\0');if(n>1)MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,o.data(),n);return o;}
-std::string narrow(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,nullptr,0,nullptr,nullptr);std::string o(n? n-1:0,'\\0');if(n>1)WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,o.data(),n,nullptr,nullptr);return o;}
+std::wstring widen(const std::string& s){if(s.empty())return {};int n=MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,nullptr,0);std::wstring o(n? n-1:0,L'\0');if(n>1)MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,o.data(),n);return o;}
+std::string narrow(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,nullptr,0,nullptr,nullptr);std::string o(n? n-1:0,'\0');if(n>1)WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,o.data(),n,nullptr,nullptr);return o;}
 std::wstring field(JsonObject o,const wchar_t* k){try{return o.GetNamedString(k,L"");}catch(...){return {};}}
 bool boolean(JsonObject o,const wchar_t* k){try{return o.GetNamedBoolean(k);}catch(...){return false;}}
-std::wstring appDir(){PWSTR p=nullptr;SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&p);std::wstring root=p? p:L".";CoTaskMemFree(p);return root+L"\\\\FLIXORA";}
+std::wstring appDir(){PWSTR p=nullptr;SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&p);std::wstring root=p? p:L".";CoTaskMemFree(p);return root+L"\\FLIXORA";}
 std::wstring urlName(const std::wstring& u){return std::to_wstring(std::hash<std::wstring>{}(u))+L".img";}
 std::wstring fetchImage(const std::wstring& url){
  if(url.empty()||url.find(L"https://")!=0&&url.find(L"http://")!=0)return {};
- auto path=cacheRoot+L"\\\\images\\\\"+urlName(url);if(std::filesystem::exists(path))return path;
+ auto path=cacheRoot+L"\\images\\"+urlName(url);if(std::filesystem::exists(path))return path;
  URL_COMPONENTS c{};c.dwStructSize=sizeof(c);c.dwSchemeLength=c.dwHostNameLength=c.dwUrlPathLength=c.dwExtraInfoLength=(DWORD)-1;
  if(!WinHttpCrackUrl(url.c_str(),0,0,&c))return {};
  std::wstring host(c.lpszHostName,c.dwHostNameLength),resource(c.lpszUrlPath,c.dwUrlPathLength);
@@ -50,8 +50,8 @@ std::wstring fetchImage(const std::wstring& url){
 }
 void load(){
  winrt::init_apartment(winrt::apartment_type::multi_threaded);
- std::filesystem::create_directories(cacheRoot+L"\\\\images");
- auto feed=cacheRoot+L"\\\\home.json";
+ std::filesystem::create_directories(cacheRoot+L"\\images");
+ auto feed=cacheRoot+L"\\home.json";
  HMODULE dll=LoadLibraryW(L"sparkbox_ffi.dll");
  if(!dll)return;
  using Home=char*(*)();using Free=void(*)(char*);
@@ -77,7 +77,7 @@ void load(){
  }catch(...){}
 }
 void image(HDC dc,const std::wstring& path,RECT r,bool crop=true){
- if(path.empty())return;auto file=cacheRoot+L"\\\\images\\\\"+urlName(path);
+ if(path.empty())return;auto file=cacheRoot+L"\\images\\"+urlName(path);
  if(!std::filesystem::exists(file))return;Bitmap b(file.c_str());if(b.GetLastStatus()!=Ok)return;
  Graphics g(dc);g.SetInterpolationMode(InterpolationModeHighQualityBicubic);g.SetSmoothingMode(SmoothingModeAntiAlias);
  float sw=(float)b.GetWidth(),sh=(float)b.GetHeight(),dw=(float)(r.right-r.left),dh=(float)(r.bottom-r.top);
@@ -100,7 +100,7 @@ void draw(HDC dc,int l,int r,int bottom){
  text(dc,center,hero.bottom-104,h.description.substr(0,130),13,RGB(240,240,240));
  text(dc,center,hero.bottom-52,L"▶  Watch now       +  Saved       ⓘ  Details",14,RGB(255,255,255),true);SetTextAlign(dc,oldAlign);
  int y=620;for(auto const& s:ss){if(s.banner||s.items.empty())continue;if(y+240>bottom)break;text(dc,l+18,y,s.title,20,RGB(245,245,245),true);y+=34;int x=l+18;
- for(auto const& m:s.items){if(x+116>r-8)break;RECT p{x,y,x+104,y+156};image(dc,m.cover,p);if(!m.cover.empty()&&!std::filesystem::exists(cacheRoot+L"\\\\images\\\\"+urlName(m.cover))){std::thread([u=m.cover]{fetchImage(u);}).detach();}
+ for(auto const& m:s.items){if(x+116>r-8)break;RECT p{x,y,x+104,y+156};image(dc,m.cover,p);if(!m.cover.empty()&&!std::filesystem::exists(cacheRoot+L"\\images\\"+urlName(m.cover))){std::thread([u=m.cover]{fetchImage(u);}).detach();}
  text(dc,x,y+160,m.title.substr(0,18),11,RGB(240,240,240));x+=116;}y+=202;}
 }
 }
