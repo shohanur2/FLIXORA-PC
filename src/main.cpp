@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <algorithm>
+#include <string>
 #include <gdiplus.h>
 #include "home_feed.h"
 
@@ -54,8 +55,10 @@ LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){switch(m){
   flixora_home::start();SetTimer(w,2,40,nullptr);brandFont=CreateFontW(25,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");navFont=CreateFontW(15,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(24,0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");SetTimer(w,1,40,nullptr);return 0;}
  case WM_TIMER:if(a==1){shimmer=(shimmer+3)%132;RECT r{76,20,214,58};InvalidateRect(w,&r,FALSE);}else if(a==2){RECT content{SIDE,0,width,height};InvalidateRect(w,&content,FALSE);}return 0;
  case WM_MOUSEWHEEL:if(selected==0){flixora_home::scroll(GET_WHEEL_DELTA_WPARAM(a));InvalidateRect(w,nullptr,FALSE);}return 0;
+ case WM_LBUTTONDOWN:{int x=GET_X_LPARAM(b),y=GET_Y_LPARAM(b);if(selected==0&&x>=SIDE+34&&flixora_home::pointerDown(x,y,SIDE+34,width-34)){SetCapture(w);return 0;}return 0;}
+ case WM_MOUSEMOVE:if(GetCapture()==w){flixora_home::pointerMove(GET_X_LPARAM(b));InvalidateRect(w,nullptr,FALSE);return 0;}return 0;
  case WM_SIZE:InvalidateRect(w,nullptr,TRUE);return 0;
- case WM_LBUTTONUP:{int x=GET_X_LPARAM(b),y=GET_Y_LPARAM(b);if(x<SIDE&&y>=104&&y<389){selected=(y-104)/57;InvalidateRect(w,nullptr,FALSE);}return 0;}
+ case WM_LBUTTONUP:{int x=GET_X_LPARAM(b),y=GET_Y_LPARAM(b);if(GetCapture()==w){flixora_home::pointerUp();ReleaseCapture();InvalidateRect(w,nullptr,FALSE);return 0;}if(x<SIDE&&y>=104&&y<389){selected=(y-104)/57;InvalidateRect(w,nullptr,FALSE);}return 0;}
  case WM_ERASEBKGND:return 1;
  case WM_DESTROY:KillTimer(w,1);KillTimer(w,2);flixora_home::stop();if(brandFontFamily){delete brandFontFamily;brandFontFamily=nullptr;}DeleteObject(brandFont);DeleteObject(navFont);DeleteObject(titleFont);PostQuitMessage(0);return 0;
  }return DefWindowProcW(w,m,a,b);}
