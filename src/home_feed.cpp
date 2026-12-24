@@ -29,9 +29,9 @@ std::vector<Media> heroes;
 std::wstring cacheRoot;
 ULONG_PTR gdipToken=0;
 bool loading=false;
-std::wstring widen(const std::string& s){if(s.empty())return {};int n=MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,nullptr,0);std::wstring o(n? n-1:0,L'\0');if(n>1)MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,o.data(),n);return o;}
-std::string narrow(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,nullptr,0,nullptr,nullptr);std::string o(n? n-1:0,'\0');if(n>1)WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,o.data(),n,nullptr,nullptr);return o;}
-std::wstring field(JsonObject o,const wchar_t* k){try{return o.GetNamedString(k,L"");}catch(...){return {};}}
+std::wstring widen(const std::string& s){if(s.empty())return {};int n=MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,nullptr,0);if(n<=1)return {};std::wstring o((size_t)n,L'\0');MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,o.data(),n);o.resize((size_t)n-1);return o;}
+std::string narrow(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,nullptr,0,nullptr,nullptr);if(n<=1)return {};std::string o((size_t)n,'\0');WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,o.data(),n,nullptr,nullptr);o.resize((size_t)n-1);return o;}
+std::wstring field(JsonObject o,const wchar_t* k){try{auto value=o.GetNamedString(k,L"");return std::wstring(value.c_str());}catch(...){return {};}}
 bool boolean(JsonObject o,const wchar_t* k){try{return o.GetNamedBoolean(k);}catch(...){return false;}}
 std::wstring appDir(){PWSTR p=nullptr;SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&p);std::wstring root=p? p:L".";CoTaskMemFree(p);return root+L"\\FLIXORA";}
 std::wstring urlName(const std::wstring& u){return std::to_wstring(std::hash<std::wstring>{}(u))+L".img";}
