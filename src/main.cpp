@@ -1,5 +1,3 @@
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include <windows.h>
 #include <windowsx.h>
 #include <algorithm>
@@ -21,7 +19,7 @@ void brand(HDC d){
  HPEN p=CreatePen(PS_SOLID,2,gold);auto op=SelectObject(d,p);auto ob=SelectObject(d,GetStockObject(HOLLOW_BRUSH));RoundRect(d,23,23,65,65,12,12);SelectObject(d,ob);SelectObject(d,op);DeleteObject(p);
  HFONT f=CreateFontW(31,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");txt(d,32,28,L"F",f,gold);DeleteObject(f);
  txt(d,78,26,L"FLIXORA",brandFont,RGB(245,218,157));
- TRIVERTEX v[2]={{78+(shimmer%130),25,0xffff,0xffff,0xffff,0x9000},{83+(shimmer%130),51,0xffff,0xd000,0x7000,0x0000}};GRADIENT_RECT gr{0,1};GradientFill(d,v,2,&gr,1,GRADIENT_RECT_H);
+ TRIVERTEX v[2]={{78+(shimmer%130),25,0xffff,0xffff,0xffff,0x9000},{83+(shimmer%130),51,0xffff,0xd000,0x7000,0x0000}};GRADIENT_RECT gr{0,1};GradientFill(d,v,2,&gr,1,GRADIENT_FILL_RECT_H);
  txt(d,79,52,L"ENTERTAINMENT",navFont,muted);
 }
 void navigation(HDC d){
