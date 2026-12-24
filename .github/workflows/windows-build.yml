@@ -26,16 +26,16 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/x64, dist/x86 | Out-Null
+          Copy-Item build-x86/Release/FLIXORA-Launcher.exe dist/FLIXORA-PC.exe
           Copy-Item build-x64/Release/FLIXORA-PC.exe dist/x64/FLIXORA-PC.exe
           Copy-Item build-x86/Release/FLIXORA-PC.exe dist/x86/FLIXORA-PC.exe
           @"
           FLIXORA PC Universal
           ====================
 
-          x64/FLIXORA-PC.exe : 64-bit Windows
-          x86/FLIXORA-PC.exe : 32-bit Windows
-
-          Choose the executable matching your Windows system.
+          FLIXORA-PC.exe : Start here. Automatically selects the correct version for your Windows system.
+          x64/FLIXORA-PC.exe : 64-bit application binary.
+          x86/FLIXORA-PC.exe : 32-bit application binary.
           "@ | Set-Content dist/README.txt
           Compress-Archive -Path dist/* -DestinationPath FLIXORA-PC-Universal.zip -Force
 
