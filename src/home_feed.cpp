@@ -186,7 +186,7 @@ void draw(HDC dc,int l,int r,int bottom){
   if(std::abs(rowScrollTarget[row]-rowScroll[row])<0.5f)rowScroll[row]=rowScrollTarget[row];
   int posterTop=y+39;int rowClip=SaveDC(dc);IntersectClipRect(dc,rowLeft,posterTop-3,rowRight,posterTop+posterH+31);
   if(y+39+posterH+24<visibleTop||y>visibleBottom){y+=39+posterH+24+24;row++;continue;}
-  size_t first=(size_t)std::max(0.0f,std::floor((rowScroll[row]-(float)posterW)/(float)step));size_t last=(size_t)std::min((double)sec.items.size(),std::ceil((rowScroll[row]+(float)(rowRight-rowLeft)+(float)posterW)/(float)step));
+  size_t first=(size_t)std::max(0.0,std::floor((rowScroll[row]-(float)posterW)/(float)step));size_t last=(size_t)std::min((double)sec.items.size(),std::ceil((rowScroll[row]+(float)(rowRight-rowLeft)+(float)posterW)/(float)step));
   static HFONT posterFont=CreateFontW(11,0,0,0,FW_MEDIUM,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");HGDIOBJ oldPosterFont=SelectObject(dc,posterFont);
   for(size_t i=first;i<last;++i){
    const auto& m=sec.items[i];float center=(float)rowLeft+(float)i*step-rowScroll[row]+posterW*0.5f;
