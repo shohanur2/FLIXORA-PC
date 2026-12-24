@@ -91,7 +91,7 @@ void load(){
   if(featured.empty())for(auto const& s:next)for(auto const& m:s.items)if(!m.backdrop.empty())featured.push_back(m);
   std::vector<Media> unique;for(auto const& m:featured)if(std::none_of(unique.begin(),unique.end(),[&](auto const& x){return x.id==m.id;}))unique.push_back(m);
   {std::lock_guard<std::mutex> l(gate);sections=std::move(next);heroes=std::move(unique);}
-  std::vector<std::wstring> urls;{std::lock_guard<std::mutex> l(gate);for(auto const& m:heroes){urls.push_back(m.backdrop.empty()?m.cover:m.backdrop);if(urls.size()>=8)break;}for(auto const& s:sections){for(auto const& m:s.items){if(!m.cover.empty())urls.push_back(m.cover);if(urls.size()>=35)break;}if(urls.size()>=35)break;}}
+  std::vector<std::wstring> urls;{std::lock_guard<std::mutex> l(gate);for(auto const& m:heroes){urls.push_back(m.cover.empty()?m.backdrop:m.cover);if(urls.size()>=8)break;}for(auto const& s:sections){for(auto const& m:s.items){if(!m.cover.empty())urls.push_back(m.cover);if(urls.size()>=35)break;}if(urls.size()>=35)break;}}
   for(auto const& u:urls){if(stopping)break;fetchImage(u);}
  }catch(...){}
 }
@@ -118,7 +118,7 @@ void draw(HDC dc,int l,int r,int bottom){
  if(hs.empty()){text(dc,l+24,145,L"Loading your FLIXORA home...",18,RGB(190,190,190));if(!ss.empty()){}return;}
  static size_t index=0;static ULONGLONG lastSwitch=0,transitionStart=0,zoomStart=0;static bool wasScrolling=false;
  ULONGLONG now=GetTickCount64();bool scrolling=lastScrollAt&&now-lastScrollAt<700;
- if(!lastSwitch)lastSwitch=now;
+ if(!lastSwitch){lastSwitch=now;zoomStart=now+1000;}
  if(scrolling){wasScrolling=true;zoomStart=now+1000;lastSwitch=now;}
  else if(wasScrolling){wasScrolling=false;lastSwitch=now;zoomStart=now+1000;}
  if(hs.size()>1&&!scrolling&&!transitionStart&&now-lastSwitch>=8000)transitionStart=now;
