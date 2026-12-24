@@ -22,11 +22,11 @@ Section "Install"
   Delete "$SMPROGRAMS\FLIXORA\FLIXORA.lnk"
 
   SetOutPath "$INSTDIR"
-  \${If} \${RunningX64}
+  ${If} ${RunningX64}
     File /oname=FLIXORA-PC.exe "dist\x64\FLIXORA-PC.exe"
-  \${Else}
+  ${Else}
     File /oname=FLIXORA-PC.exe "dist\x86\FLIXORA-PC.exe"
-  \${EndIf}
+  ${EndIf}
 
   ; Stop installation rather than create a broken shortcut if payload is absent.
   IfFileExists "$INSTDIR\FLIXORA-PC.exe" app_present
