@@ -69,23 +69,12 @@ std::wstring fetchImage(const std::wstring& url){
   std::error_code ec;std::filesystem::rename(tmp,path,ec);if(ec){std::filesystem::remove(tmp,ec);return {};}return path;
  }catch(...){return {};}
 }
-void load(){
+bool publishFeed(const std::string& json){
  try{
-  winrt::init_apartment(winrt::apartment_type::multi_threaded);
-  std::filesystem::create_directories(cacheRoot+L"\\images");
-  auto feed=cacheRoot+L"\\home.json";
-  HMODULE dll=LoadLibraryW(L"sparkbox_ffi.dll");if(!dll)return;
-  using Home=char*(*)();using Free=void(*)(char*);
-  auto home=(Home)GetProcAddress(dll,"sparkbox_home");auto release=(Free)GetProcAddress(dll,"sparkbox_free_string");
-  if(!home||!release){FreeLibrary(dll);return;}
-  char* raw=home();if(!raw){FreeLibrary(dll);return;}
-  std::string json(raw);release(raw);FreeLibrary(dll);
-  if(stopping)return;
-  {std::ofstream out(feed,std::ios::binary);if(out)out<<json;}
-  auto root=JsonObject::Parse(winrt::to_hstring(json));if(!root.GetNamedBoolean(L"ok",false))return;
+  auto root=JsonObject::Parse(winrt::to_hstring(json));if(!root.GetNamedBoolean(L"ok",false))return false;
   auto arr=root.GetNamedArray(L"data");std::vector<Section> next;std::vector<Media> featured;
   for(auto const& v:arr){
-   if(stopping)return;auto so=v.GetObject();Section sec;sec.title=field(so,L"title");sec.banner=boolean(so,L"isBanner");sec.ranked=boolean(so,L"ranked");
+   if(stopping)return false;auto so=v.GetObject();Section sec;sec.title=field(so,L"title");sec.banner=boolean(so,L"isBanner");sec.ranked=boolean(so,L"ranked");
    auto list=so.GetNamedArray(L"items",JsonArray());
    for(auto const& iv:list){auto io=iv.GetObject();Media m;m.id=field(io,L"id");m.title=field(io,L"title");m.cover=field(io,L"cover");m.backdrop=field(io,L"backdrop");m.rating=field(io,L"rating");m.year=field(io,L"year");m.genre=field(io,L"genre");m.description=field(io,L"description");if(m.id.empty()||m.title.empty())continue;sec.items.push_back(std::move(m));}
    if(!sec.items.empty())next.push_back(std::move(sec));
@@ -94,9 +83,34 @@ void load(){
   if(featured.empty())for(auto const& s:next)for(auto const& m:s.items)if(!m.backdrop.empty())featured.push_back(m);
   std::vector<Media> unique;for(auto const& m:featured)if(std::none_of(unique.begin(),unique.end(),[&](auto const& x){return x.id==m.id;}))unique.push_back(m);
   {std::lock_guard<std::mutex> l(gate);sections=std::move(next);heroes=std::move(unique);}
+  return true;
+ }catch(...){return false;}
+}
+void preloadImages(){
+ try{
   std::vector<std::wstring> urls;{std::lock_guard<std::mutex> l(gate);for(auto const& m:heroes){urls.push_back(m.cover.empty()?m.backdrop:m.cover);if(urls.size()>=8)break;}for(auto const& s:sections){for(auto const& m:s.items){if(!m.cover.empty())urls.push_back(m.cover);if(urls.size()>=40)break;}if(urls.size()>=40)break;}}
   std::vector<std::wstring> uniqueUrls;for(auto const& u:urls)if(!u.empty()&&std::find(uniqueUrls.begin(),uniqueUrls.end(),u)==uniqueUrls.end())uniqueUrls.push_back(u);
-  std::atomic<size_t> nextImage{0};std::vector<std::thread> imageWorkers;const size_t workerCount=std::min<size_t>(4,uniqueUrls.size());for(size_t n=0;n<workerCount;++n)imageWorkers.emplace_back([&]{for(;;){size_t i=nextImage.fetch_add(1);if(i>=uniqueUrls.size()||stopping)break;fetchImage(uniqueUrls[i]);}});for(auto& worker:imageWorkers)if(worker.joinable())worker.join();
+  std::atomic<size_t> nextImage{0};std::vector<std::thread> imageWorkers;const size_t workerCount=std::min<size_t>(4,uniqueUrls.size());
+  for(size_t n=0;n<workerCount;++n)imageWorkers.emplace_back([&]{for(;;){size_t i=nextImage.fetch_add(1);if(i>=uniqueUrls.size()||stopping)break;fetchImage(uniqueUrls[i]);}});
+  for(auto& worker:imageWorkers)if(worker.joinable())worker.join();
+ }catch(...){}
+}
+void load(){
+ try{
+  winrt::init_apartment(winrt::apartment_type::multi_threaded);
+  std::filesystem::create_directories(cacheRoot+L"\\images");
+  auto feed=cacheRoot+L"\\home.json";
+  // Paint the last successful feed immediately; refresh it from the API afterward.
+  try{std::ifstream cached(feed,std::ios::binary);if(cached){std::string saved((std::istreambuf_iterator<char>(cached)),std::istreambuf_iterator<char>());if(!saved.empty()&&publishFeed(saved))preloadImages();}}catch(...){}
+  if(stopping)return;
+  HMODULE dll=LoadLibraryW(L"sparkbox_ffi.dll");if(!dll)return;
+  using Home=char*(*)();using Free=void(*)(char*);
+  auto home=(Home)GetProcAddress(dll,"sparkbox_home");auto release=(Free)GetProcAddress(dll,"sparkbox_free_string");
+  if(!home||!release){FreeLibrary(dll);return;}
+  char* raw=home();if(!raw){FreeLibrary(dll);return;}
+  std::string json(raw);release(raw);FreeLibrary(dll);
+  if(stopping)return;
+  if(publishFeed(json)){std::ofstream out(feed,std::ios::binary|std::ios::trunc);if(out)out<<json;out.close();preloadImages();}
  }catch(...){}
 }
 void image(HDC dc,const std::wstring& url,RECT r,bool crop=true,float opacity=1.0f){
