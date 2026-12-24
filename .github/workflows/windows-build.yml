@@ -42,6 +42,8 @@ jobs:
           Copy-Item third_party/SparkBoxCore/target/i686-pc-windows-msvc/release/sparkbox_ffi.dll dist/x86/sparkbox_ffi.dll
           Copy-Item build-x64/Release/FLIXORA-PC.exe dist/x64/FLIXORA-PC.exe
           Copy-Item build-x86/Release/FLIXORA-PC.exe dist/x86/FLIXORA-PC.exe
+          Copy-Item assets/black_ops_one_regular.ttf dist/x64/black_ops_one_regular.ttf
+          Copy-Item assets/black_ops_one_regular.ttf dist/x86/black_ops_one_regular.ttf
 
       - name: Install NSIS
         shell: pwsh

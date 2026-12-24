@@ -9,6 +9,8 @@ constexpr wchar_t CLASS_NAME[] = L"FLIXORA_PC_WINDOW";
 constexpr int SIDE = 238;
 int width = 1280, height = 800, shimmer = 0, selected = 0;
 HFONT brandFont = nullptr, navFont = nullptr, titleFont = nullptr;
+Gdiplus::PrivateFontCollection brandFontCollection;
+Gdiplus::FontFamily* brandFontFamily = nullptr;
 const wchar_t* items[] = {L"Home",L"Browser",L"Saved",L"Downloads",L"Me"};
 const COLORREF bg=RGB(8,8,10), panel=RGB(14,14,17), gold=RGB(224,177,74), muted=RGB(145,145,151);
 void fill(HDC d, RECT r, COLORREF c){HBRUSH b=CreateSolidBrush(c);FillRect(d,&r,b);DeleteObject(b);}
@@ -18,15 +20,17 @@ void brand(HDC d){
  RECT area{0,0,SIDE,94};fill(d,area,panel);RECT r{22,22,66,66};round(d,r,12,RGB(35,28,16));
  HPEN p=CreatePen(PS_SOLID,2,gold);auto op=SelectObject(d,p);auto ob=SelectObject(d,GetStockObject(HOLLOW_BRUSH));RoundRect(d,23,23,65,65,12,12);SelectObject(d,ob);SelectObject(d,op);DeleteObject(p);
  HFONT f=CreateFontW(31,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");txt(d,32,28,L"F",f,gold);DeleteObject(f);
+ if(!brandFontFamily)return;
  Gdiplus::Graphics logo(d);logo.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
- Gdiplus::GraphicsPath word;Gdiplus::FontFamily family(L"Arial");
- word.AddString(L"FLIXORA",-1,&family,Gdiplus::FontStyleBold,25,Gdiplus::PointF(78,22),nullptr);
- Gdiplus::SolidBrush base(Gdiplus::Color(255,245,218,157));logo.FillPath(&base,&word);
- auto state=logo.Save();logo.SetClip(&word);
- Gdiplus::LinearGradientBrush shine(Gdiplus::PointF((Gdiplus::REAL)(48+shimmer),22),Gdiplus::PointF((Gdiplus::REAL)(78+shimmer),52),Gdiplus::Color(0,255,255,255),Gdiplus::Color(230,255,255,255));
- Gdiplus::Color shineColors[3]={Gdiplus::Color(0,255,255,255),Gdiplus::Color(230,255,255,255),Gdiplus::Color(0,255,255,255)};
- Gdiplus::REAL shinePositions[3]={0.0f,0.5f,1.0f};Gdiplus::ColorBlend blend;blend.Colors=shineColors;blend.Positions=shinePositions;blend.Count=3;shine.SetInterpolationColors(&blend);
- logo.FillRectangle(&shine,78,20,132,38);logo.Restore(state);
+ Gdiplus::GraphicsPath word;
+ word.AddString(L"FLIXORA",-1,brandFontFamily,Gdiplus::FontStyleRegular,29,Gdiplus::PointF(78,20),nullptr);
+ const Gdiplus::REAL phase=(Gdiplus::REAL)(GetTickCount64()%2400)/2400.0f;
+ const Gdiplus::REAL startX=-220.0f+440.0f*phase;
+ Gdiplus::LinearGradientBrush shine(Gdiplus::PointF(startX,20),Gdiplus::PointF(startX+170.0f,52),Gdiplus::Color(255,140,100,23),Gdiplus::Color(255,140,100,23));
+ Gdiplus::Color shineColors[5]={Gdiplus::Color(255,140,100,23),Gdiplus::Color(255,255,215,106),Gdiplus::Color(255,255,246,213),Gdiplus::Color(255,255,215,106),Gdiplus::Color(255,140,100,23)};
+ Gdiplus::REAL shinePositions[5]={0.0f,0.25f,0.5f,0.75f,1.0f};
+ Gdiplus::ColorBlend blend;blend.Colors=shineColors;blend.Positions=shinePositions;blend.Count=5;shine.SetInterpolationColors(&blend);
+ logo.FillPath(&shine,&word);
  txt(d,79,52,L"ENTERTAINMENT",navFont,muted);
 }
 void navigation(HDC d){
@@ -44,13 +48,16 @@ void paint(HWND w){
 }
 LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){switch(m){
  case WM_PAINT:paint(w);return 0;
- case WM_CREATE:flixora_home::start();SetTimer(w,2,40,nullptr);brandFont=CreateFontW(25,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");navFont=CreateFontW(15,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(24,0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");SetTimer(w,1,90,nullptr);return 0;
+ case WM_CREATE:{
+  wchar_t exe[MAX_PATH]{};GetModuleFileNameW(nullptr,exe,MAX_PATH);std::wstring fontPath(exe);auto slash=fontPath.find_last_of(L"\\\\/");fontPath=fontPath.substr(0,slash+1)+L"black_ops_one_regular.ttf";
+  if(brandFontCollection.AddFontFile(fontPath.c_str())==Gdiplus::Ok){brandFontFamily=new Gdiplus::FontFamily();if(brandFontCollection.GetFamily(0,brandFontFamily)!=Gdiplus::Ok){delete brandFontFamily;brandFontFamily=nullptr;}}
+  flixora_home::start();SetTimer(w,2,40,nullptr);brandFont=CreateFontW(25,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");navFont=CreateFontW(15,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");titleFont=CreateFontW(24,0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");SetTimer(w,1,40,nullptr);return 0;}
  case WM_TIMER:if(a==1){shimmer=(shimmer+3)%132;RECT r{76,20,214,58};InvalidateRect(w,&r,FALSE);}else if(a==2){RECT content{SIDE,0,width,height};InvalidateRect(w,&content,FALSE);}return 0;
  case WM_MOUSEWHEEL:if(selected==0){flixora_home::scroll(GET_WHEEL_DELTA_WPARAM(a));InvalidateRect(w,nullptr,FALSE);}return 0;
  case WM_SIZE:InvalidateRect(w,nullptr,TRUE);return 0;
  case WM_LBUTTONUP:{int x=GET_X_LPARAM(b),y=GET_Y_LPARAM(b);if(x<SIDE&&y>=104&&y<389){selected=(y-104)/57;InvalidateRect(w,nullptr,FALSE);}return 0;}
  case WM_ERASEBKGND:return 1;
- case WM_DESTROY:KillTimer(w,1);KillTimer(w,2);flixora_home::stop();DeleteObject(brandFont);DeleteObject(navFont);DeleteObject(titleFont);PostQuitMessage(0);return 0;
+ case WM_DESTROY:KillTimer(w,1);KillTimer(w,2);flixora_home::stop();if(brandFontFamily){delete brandFontFamily;brandFontFamily=nullptr;}DeleteObject(brandFont);DeleteObject(navFont);DeleteObject(titleFont);PostQuitMessage(0);return 0;
  }return DefWindowProcW(w,m,a,b);}
 }
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int show){SetProcessDPIAware();WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=h;wc.lpszClassName=CLASS_NAME;wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_WINDOW+1);wc.style=CS_HREDRAW|CS_VREDRAW;if(!RegisterClassW(&wc))return 1;HWND w=CreateWindowExW(0,CLASS_NAME,L"FLIXORA",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,h,nullptr);if(!w)return 1;ShowWindow(w,show);UpdateWindow(w);MSG m;while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}return (int)m.wParam;}
