@@ -22,25 +22,28 @@ jobs:
       - name: Build Win32
         run: cmake --build build-x86 --config Release
 
-      - name: Prepare universal package
+      - name: Prepare installer payload
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/x64, dist/x86 | Out-Null
-          Copy-Item build-x86/Release/FLIXORA-Launcher.exe dist/FLIXORA-PC.exe
           Copy-Item build-x64/Release/FLIXORA-PC.exe dist/x64/FLIXORA-PC.exe
           Copy-Item build-x86/Release/FLIXORA-PC.exe dist/x86/FLIXORA-PC.exe
-          @"
-          FLIXORA PC Universal
-          ====================
 
-          FLIXORA-PC.exe : Start here. Automatically selects the correct version for your Windows system.
-          x64/FLIXORA-PC.exe : 64-bit application binary.
-          x86/FLIXORA-PC.exe : 32-bit application binary.
-          "@ | Set-Content dist/README.txt
-          Compress-Archive -Path dist/* -DestinationPath FLIXORA-PC-Universal.zip -Force
+      - name: Install NSIS
+        shell: pwsh
+        run: choco install nsis -y --no-progress
 
-      - name: Upload single universal package
+      - name: Build single Windows installer
+        shell: pwsh
+        run: |
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $makensis)) { $makensis = "$env:ProgramFiles\NSIS\makensis.exe" }
+          & $makensis installer.nsi
+          if ($LASTEXITCODE -ne 0) { throw "NSIS installer build failed" }
+          if (!(Test-Path FLIXORA-PC-Setup.exe)) { throw "Installer output missing" }
+
+      - name: Upload one installer
         uses: actions/upload-artifact@v4
         with:
-          name: FLIXORA-PC-Universal
-          path: FLIXORA-PC-Universal.zip
+          name: FLIXORA-PC-Installer
+          path: FLIXORA-PC-Setup.exe
