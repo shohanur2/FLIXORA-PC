@@ -49,6 +49,7 @@ std::wstring fetchImage(const std::wstring& url){
  if(bytes.empty())return {};std::ofstream f(path,std::ios::binary);f.write(bytes.data(),bytes.size());return path;
 }
 void load(){
+ winrt::init_apartment(winrt::apartment_type::multi_threaded);
  std::filesystem::create_directories(cacheRoot+L"\\\\images");
  auto feed=cacheRoot+L"\\\\home.json";
  HMODULE dll=LoadLibraryW(L"sparkbox_ffi.dll");
@@ -89,15 +90,15 @@ namespace flixora_home {
 void start(){if(loading)return;loading=true;cacheRoot=appDir();if(!gdipToken){GdiplusStartupInput i;GdiplusStartup(&gdipToken,&i,nullptr);}std::thread(load).detach();}
 void draw(HDC dc,int l,int r,int bottom){
  std::vector<Section> ss;std::vector<Media> hs;{std::lock_guard<std::mutex> lock(gate);ss=sections;hs=heroes;}
- int w=r-l;if(hs.empty()){text(dc,l+24,150,L"Loading your FLIXORA home...",18,RGB(190,190,190));return;}
+ int w=r-l;{HBRUSH b=CreateSolidBrush(RGB(23,23,27));HPEN p=CreatePen(PS_SOLID,1,RGB(42,42,46));auto ob=SelectObject(dc,b);auto op=SelectObject(dc,p);RoundRect(dc,l+12,22,r-12,70,24,24);SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(b);DeleteObject(p);}text(dc,l+32,37,L"⌕  Search movies, series, anime...",14,RGB(145,145,151));if(hs.empty()){text(dc,l+24,150,L"Loading your FLIXORA home...",18,RGB(190,190,190));return;}
  static size_t index=0;static ULONGLONG last=GetTickCount64();if(hs.size()>1&&GetTickCount64()-last>8000){index=(index+1)%hs.size();last=GetTickCount64();}
  auto h=hs[index%hs.size()];RECT hero{l,94,r,594};auto bg=h.cover.empty()?h.backdrop:h.cover;image(dc,bg,hero);
  Graphics g(dc);LinearGradientBrush shade(Point(0,hero.top+150),Point(0,hero.bottom),Color(0,0,0,0),Color(255,0,0,0));g.FillRectangle(&shade,hero.left,hero.top,hero.right-hero.left,hero.bottom-hero.top);
- text(dc,l+30,hero.bottom-178,h.title,29,RGB(255,255,255),true);
+ int oldAlign=SetTextAlign(dc,TA_CENTER);int center=(l+r)/2;text(dc,center,hero.bottom-178,h.title,29,RGB(255,255,255),true);
  std::wstring meta=L"RELEASED";if(!h.rating.empty())meta+=L"   ★ "+h.rating;if(!h.year.empty())meta+=L"   |   "+h.year;if(!h.genre.empty())meta+=L"   |   "+h.genre;
- text(dc,l+30,hero.bottom-135,meta,14,RGB(250,225,166),true);
- text(dc,l+30,hero.bottom-104,h.description.substr(0,130),13,RGB(240,240,240));
- text(dc,l+30,hero.bottom-52,L"▶  Watch now       +  Saved       ⓘ  Details",14,RGB(255,255,255),true);
+ text(dc,center,hero.bottom-135,meta,14,RGB(250,225,166),true);
+ text(dc,center,hero.bottom-104,h.description.substr(0,130),13,RGB(240,240,240));
+ text(dc,center,hero.bottom-52,L"▶  Watch now       +  Saved       ⓘ  Details",14,RGB(255,255,255),true);SetTextAlign(dc,oldAlign);
  int y=620;for(auto const& s:ss){if(s.banner||s.items.empty())continue;if(y+240>bottom)break;text(dc,l+18,y,s.title,20,RGB(245,245,245),true);y+=34;int x=l+18;
  for(auto const& m:s.items){if(x+116>r-8)break;RECT p{x,y,x+104,y+156};image(dc,m.cover,p);if(!m.cover.empty()&&!std::filesystem::exists(cacheRoot+L"\\\\images\\\\"+urlName(m.cover))){std::thread([u=m.cover]{fetchImage(u);}).detach();}
  text(dc,x,y+160,m.title.substr(0,18),11,RGB(240,240,240));x+=116;}y+=202;}
