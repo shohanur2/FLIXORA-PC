@@ -9,3 +9,10 @@ add_executable(FLIXORA-PC WIN32 src/main.cpp)
 target_compile_features(FLIXORA-PC PRIVATE cxx_std_17)
 target_compile_definitions(FLIXORA-PC PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(FLIXORA-PC PRIVATE user32 gdi32 msimg32)
+
+# Small 32-bit bootstrapper runs on both 32-bit and 64-bit Windows.
+# It selects the matching application binary automatically.
+add_executable(FLIXORA-Launcher WIN32 src/launcher.cpp)
+target_compile_features(FLIXORA-Launcher PRIVATE cxx_std_17)
+target_compile_definitions(FLIXORA-Launcher PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(FLIXORA-Launcher PRIVATE shell32)
