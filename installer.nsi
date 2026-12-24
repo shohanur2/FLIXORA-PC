@@ -24,8 +24,10 @@ Section "Install"
   SetOutPath "$INSTDIR"
   ${If} ${RunningX64}
     File /oname=FLIXORA-PC.exe "dist\x64\FLIXORA-PC.exe"
+    File /oname=sparkbox_ffi.dll "dist\x64\sparkbox_ffi.dll"
   ${Else}
     File /oname=FLIXORA-PC.exe "dist\x86\FLIXORA-PC.exe"
+    File /oname=sparkbox_ffi.dll "dist\x86\sparkbox_ffi.dll"
   ${EndIf}
 
   ; Stop installation rather than create a broken shortcut if payload is absent.
@@ -51,6 +53,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\FLIXORA\Uninstall FLIXORA.lnk"
   RMDir "$SMPROGRAMS\FLIXORA"
   Delete "$INSTDIR\FLIXORA-PC.exe"
+  Delete "$INSTDIR\sparkbox_ffi.dll"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "Software\FLIXORA"
