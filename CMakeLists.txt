@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.16)
+project(FLIXORA_PC LANGUAGES CXX)
+
+if(NOT WIN32)
+  message(FATAL_ERROR "FLIXORA PC currently targets Windows only.")
+endif()
+
+add_executable(FLIXORA-PC WIN32 src/main.cpp)
+target_compile_features(FLIXORA-PC PRIVATE cxx_std_17)
+target_compile_definitions(FLIXORA-PC PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(FLIXORA-PC PRIVATE user32 gdi32 msimg32)
