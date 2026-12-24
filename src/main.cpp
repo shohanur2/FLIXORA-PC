@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <windowsx.h>
+#include <objidl.h>
 #include <algorithm>
 #include <string>
 #include <gdiplus.h>
