@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <algorithm>
+#include <gdiplus.h>
 #include "home_feed.h"
 
 namespace {
@@ -17,10 +18,15 @@ void brand(HDC d){
  RECT area{0,0,SIDE,94};fill(d,area,panel);RECT r{22,22,66,66};round(d,r,12,RGB(35,28,16));
  HPEN p=CreatePen(PS_SOLID,2,gold);auto op=SelectObject(d,p);auto ob=SelectObject(d,GetStockObject(HOLLOW_BRUSH));RoundRect(d,23,23,65,65,12,12);SelectObject(d,ob);SelectObject(d,op);DeleteObject(p);
  HFONT f=CreateFontW(31,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Arial");txt(d,32,28,L"F",f,gold);DeleteObject(f);
- txt(d,78,26,L"FLIXORA",brandFont,RGB(245,218,157));
- RECT word{78,24,210,54};HRGN clip=CreateRectRgn(word.left,word.top,word.right,word.bottom);SelectClipRgn(d,clip);
- TRIVERTEX v[2]={{static_cast<LONG>(78+(shimmer%132)),25,0xffff,0xffff,0xffff,0xffff},{static_cast<LONG>(88+(shimmer%132)),51,0xffff,0xd000,0x7000,0xffff}};
- GRADIENT_RECT gr{0,1};GradientFill(d,v,2,&gr,1,GRADIENT_FILL_RECT_H);SelectClipRgn(d,nullptr);DeleteObject(clip);
+ Gdiplus::Graphics logo(d);logo.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+ Gdiplus::GraphicsPath word;Gdiplus::FontFamily family(L"Arial");
+ word.AddString(L"FLIXORA",-1,&family,Gdiplus::FontStyleBold,25,Gdiplus::PointF(78,22),nullptr);
+ Gdiplus::SolidBrush base(Gdiplus::Color(255,245,218,157));logo.FillPath(&base,&word);
+ auto state=logo.Save();logo.SetClip(&word);
+ Gdiplus::LinearGradientBrush shine(Gdiplus::PointF((Gdiplus::REAL)(48+shimmer),22),Gdiplus::PointF((Gdiplus::REAL)(78+shimmer),52),Gdiplus::Color(0,255,255,255),Gdiplus::Color(230,255,255,255));
+ Gdiplus::Color shineColors[3]={Gdiplus::Color(0,255,255,255),Gdiplus::Color(230,255,255,255),Gdiplus::Color(0,255,255,255)};
+ Gdiplus::REAL shinePositions[3]={0.0f,0.5f,1.0f};Gdiplus::ColorBlend blend;blend.Colors=shineColors;blend.Positions=shinePositions;blend.Count=3;shine.SetInterpolationColors(&blend);
+ logo.FillRectangle(&shine,78,20,132,38);logo.Restore(state);
  txt(d,79,52,L"ENTERTAINMENT",navFont,muted);
 }
 void navigation(HDC d){
