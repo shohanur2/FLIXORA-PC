@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <unordered_map>
 #include <shlobj.h>
 #pragma comment(lib,"winhttp.lib")
 #pragma comment(lib,"gdiplus.lib")
@@ -27,6 +28,7 @@ struct Section { std::wstring title; bool banner=false,ranked=false; std::vector
 std::mutex gate, fileGate;
 std::vector<Section> sections;
 std::vector<Media> heroes;
+std::unordered_map<std::wstring,std::shared_ptr<Bitmap>> imageCache;
 std::wstring cacheRoot;
 ULONG_PTR gdipToken=0;
 std::atomic<bool> stopping{false};
@@ -55,7 +57,7 @@ std::wstring fetchImage(const std::wstring& url){
   HINTERNET req=conn?WinHttpOpenRequest(conn,L"GET",resource.c_str(),nullptr,WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,c.nScheme==INTERNET_SCHEME_HTTPS?WINHTTP_FLAG_SECURE:0):nullptr;
   std::vector<char> bytes;
   if(req&&WinHttpSendRequest(req,WINHTTP_NO_ADDITIONAL_HEADERS,0,WINHTTP_NO_REQUEST_DATA,0,0,0)&&WinHttpReceiveResponse(req,nullptr)){
-   DWORD avail=0;do{if(stopping)break;avail=0;if(!WinHttpQueryDataAvailable(req,&avail)||!avail)break;size_t old=bytes.size();bytes.resize(old+avail);DWORD got=0;if(!WinHttpReadData(req,bytes.data()+old,avail,&got)){bytes.resize(old);break;}bytes.resize(old+got);}while(avail);
+   DWORD avail=0;do{if(stopping)break;avail=0;if(!WinHttpQueryDataAvailable(req,&avail)||!avail)break;if(bytes.size()+avail>12*1024*1024)break;size_t old=bytes.size();bytes.resize(old+avail);DWORD got=0;if(!WinHttpReadData(req,bytes.data()+old,avail,&got)){bytes.resize(old);break;}bytes.resize(old+got);}while(avail);
   }
   if(req)WinHttpCloseHandle(req);if(conn)WinHttpCloseHandle(conn);WinHttpCloseHandle(s);
   if(bytes.empty()||stopping)return {};
@@ -94,17 +96,17 @@ void load(){
 }
 void image(HDC dc,const std::wstring& url,RECT r,bool crop=true){
  if(url.empty())return;
- try{auto file=cacheRoot+L"\\images\\"+urlName(url);if(!std::filesystem::exists(file))return;Bitmap b(file.c_str());if(b.GetLastStatus()!=Ok)return;
+ try{auto file=cacheRoot+L"\\images\\"+urlName(url);if(!std::filesystem::exists(file))return;auto it=imageCache.find(url);if(it==imageCache.end()){auto loaded=std::make_shared<Bitmap>(file.c_str());if(loaded->GetLastStatus()!=Ok)return;it=imageCache.emplace(url,std::move(loaded)).first;}Bitmap* b=it->second.get();
   Graphics g(dc);g.SetInterpolationMode(InterpolationModeHighQualityBicubic);g.SetSmoothingMode(SmoothingModeAntiAlias);
-  float sw=(float)b.GetWidth(),sh=(float)b.GetHeight(),dw=(float)(r.right-r.left),dh=(float)(r.bottom-r.top);if(sw<=0||sh<=0||dw<=0||dh<=0)return;
-  if(crop){float scale=std::max(dw/sw,dh/sh);float cw=dw/scale,ch=dh/scale;float sx=(sw-cw)/2,sy=(sh-ch)/2;g.DrawImage(&b,Rect(r.left,r.top,(INT)dw,(INT)dh),sx,sy,cw,ch,UnitPixel);}else g.DrawImage(&b,r.left,r.top,(INT)dw,(INT)dh);
+  float sw=(float)b->GetWidth(),sh=(float)b->GetHeight(),dw=(float)(r.right-r.left),dh=(float)(r.bottom-r.top);if(sw<=0||sh<=0||dw<=0||dh<=0)return;
+  if(crop){float scale=std::max(dw/sw,dh/sh);float cw=dw/scale,ch=dh/scale;float sx=(sw-cw)/2,sy=(sh-ch)/2;g.DrawImage(b,Rect(r.left,r.top,(INT)dw,(INT)dh),sx,sy,cw,ch,UnitPixel);}else g.DrawImage(b,r.left,r.top,(INT)dw,(INT)dh);
  }catch(...){}
 }
 void text(HDC d,int x,int y,const std::wstring& s,int size,COLORREF color,bool bold=false){HFONT f=CreateFontW(size,0,0,0,bold?FW_BOLD:FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");auto old=SelectObject(d,f);SetBkMode(d,TRANSPARENT);SetTextColor(d,color);TextOutW(d,x,y,s.c_str(),(int)s.size());SelectObject(d,old);DeleteObject(f);}
 }
 namespace flixora_home {
 void start(){if(loading)return;loading=true;stopping=false;cacheRoot=appDir();if(!gdipToken){GdiplusStartupInput i;GdiplusStartup(&gdipToken,&i,nullptr);}loader=std::thread(load);}
-void stop(){stopping=true;if(loader.joinable())loader.join();if(gdipToken){GdiplusShutdown(gdipToken);gdipToken=0;}}
+void stop(){stopping=true;if(loader.joinable())loader.join();imageCache.clear();if(gdipToken){GdiplusShutdown(gdipToken);gdipToken=0;}}
 void scroll(int delta){scrollOffset=std::max(0,scrollOffset-delta/3);}
 void draw(HDC dc,int l,int r,int bottom){
  std::vector<Section> ss;std::vector<Media> hs;{std::lock_guard<std::mutex> lock(gate);ss=sections;hs=heroes;}
