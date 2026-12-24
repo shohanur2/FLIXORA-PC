@@ -26,7 +26,7 @@ using namespace winrt::Windows::Data::Json;
 namespace {
 struct Media { std::wstring id,title,cover,backdrop,rating,year,genre,description; };
 struct Section { std::wstring title; bool banner=false,ranked=false; std::vector<Media> items; };
-std::mutex gate, fileGate;
+std::mutex gate;
 std::vector<Section> sections;
 std::vector<Media> heroes;
 std::unordered_map<std::wstring,std::shared_ptr<Bitmap>> imageCache;
@@ -48,7 +48,6 @@ std::wstring appDir(){PWSTR p=nullptr;HRESULT hr=SHGetKnownFolderPath(FOLDERID_L
 std::wstring urlName(const std::wstring& u){return std::to_wstring(std::hash<std::wstring>{}(u))+L".img";}
 std::wstring fetchImage(const std::wstring& url){
  if(stopping||url.empty()||(url.find(L"https://")!=0&&url.find(L"http://")!=0))return {};
- std::lock_guard<std::mutex> fileLock(fileGate);
  try{
   auto dir=cacheRoot+L"\\images";std::filesystem::create_directories(dir);
   auto path=dir+L"\\"+urlName(url);if(std::filesystem::exists(path)&&std::filesystem::file_size(path)>0)return path;
@@ -95,20 +94,19 @@ void load(){
   if(featured.empty())for(auto const& s:next)for(auto const& m:s.items)if(!m.backdrop.empty())featured.push_back(m);
   std::vector<Media> unique;for(auto const& m:featured)if(std::none_of(unique.begin(),unique.end(),[&](auto const& x){return x.id==m.id;}))unique.push_back(m);
   {std::lock_guard<std::mutex> l(gate);sections=std::move(next);heroes=std::move(unique);}
-  std::vector<std::wstring> urls;{std::lock_guard<std::mutex> l(gate);for(auto const& m:heroes){urls.push_back(m.cover.empty()?m.backdrop:m.cover);if(urls.size()>=8)break;}for(auto const& s:sections){for(auto const& m:s.items){if(!m.cover.empty())urls.push_back(m.cover);if(urls.size()>=35)break;}if(urls.size()>=35)break;}}
-  for(auto const& u:urls){if(stopping)break;fetchImage(u);}
+  std::vector<std::wstring> urls;{std::lock_guard<std::mutex> l(gate);for(auto const& m:heroes){urls.push_back(m.cover.empty()?m.backdrop:m.cover);if(urls.size()>=8)break;}for(auto const& s:sections){for(auto const& m:s.items){if(!m.cover.empty())urls.push_back(m.cover);if(urls.size()>=40)break;}if(urls.size()>=40)break;}}\n  std::vector<std::wstring> uniqueUrls;for(auto const& u:urls)if(!u.empty()&&std::find(uniqueUrls.begin(),uniqueUrls.end(),u)==uniqueUrls.end())uniqueUrls.push_back(u);\n  std::atomic<size_t> nextImage{0};std::vector<std::thread> imageWorkers;const size_t workerCount=std::min<size_t>(4,uniqueUrls.size());for(size_t n=0;n<workerCount;++n)imageWorkers.emplace_back([&]{for(;;){size_t i=nextImage.fetch_add(1);if(i>=uniqueUrls.size()||stopping)break;fetchImage(uniqueUrls[i]);}});for(auto& worker:imageWorkers)if(worker.joinable())worker.join();
  }catch(...){}
 }
 void image(HDC dc,const std::wstring& url,RECT r,bool crop=true,float opacity=1.0f){
  if(url.empty())return;
  try{auto file=cacheRoot+L"\\images\\"+urlName(url);if(!std::filesystem::exists(file))return;auto it=imageCache.find(url);if(it==imageCache.end()){auto loaded=std::make_shared<Bitmap>(file.c_str());if(loaded->GetLastStatus()!=Ok)return;it=imageCache.emplace(url,std::move(loaded)).first;}Bitmap* b=it->second.get();
-  Graphics g(dc);g.SetInterpolationMode(InterpolationModeHighQualityBicubic);g.SetSmoothingMode(SmoothingModeAntiAlias);
+  Graphics g(dc);g.SetInterpolationMode(InterpolationModeBilinear);
   float sw=(float)b->GetWidth(),sh=(float)b->GetHeight(),dw=(float)(r.right-r.left),dh=(float)(r.bottom-r.top);if(sw<=0||sh<=0||dw<=0||dh<=0)return;
   ImageAttributes attributes;ColorMatrix matrix{};matrix.m[0][0]=matrix.m[1][1]=matrix.m[2][2]=matrix.m[3][3]=1.0f;matrix.m[4][4]=1.0f;matrix.m[3][3]=std::clamp(opacity,0.0f,1.0f);attributes.SetColorMatrix(&matrix,ColorMatrixFlagsDefault,ColorAdjustTypeBitmap);
   if(crop){float scale=std::max(dw/sw,dh/sh);float cw=dw/scale,ch=dh/scale;float sx=(sw-cw)/2,sy=(sh-ch)/2;g.DrawImage(b,RectF((REAL)r.left,(REAL)r.top,(REAL)dw,(REAL)dh),sx,sy,cw,ch,UnitPixel,&attributes);}else g.DrawImage(b,RectF((REAL)r.left,(REAL)r.top,(REAL)dw,(REAL)dh),0.0f,0.0f,sw,sh,UnitPixel,&attributes);
  }catch(...){}
 }
-void text(HDC d,int x,int y,const std::wstring& s,int size,COLORREF color,bool bold=false){HFONT f=CreateFontW(size,0,0,0,bold?FW_BOLD:FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");auto old=SelectObject(d,f);SetBkMode(d,TRANSPARENT);SetTextColor(d,color);TextOutW(d,x,y,s.c_str(),(int)s.size());SelectObject(d,old);DeleteObject(f);}
+void text(HDC d,int x,int y,const std::wstring& s,int size,COLORREF color,bool bold=false){static std::unordered_map<unsigned,HFONT> fonts;unsigned key=(unsigned)(size*2+(bold?1:0));auto it=fonts.find(key);if(it==fonts.end())it=fonts.emplace(key,CreateFontW(size,0,0,0,bold?FW_BOLD:FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI")).first;auto old=SelectObject(d,it->second);SetBkMode(d,TRANSPARENT);SetTextColor(d,color);TextOutW(d,x,y,s.c_str(),(int)s.size());SelectObject(d,old);}
 }
 namespace flixora_home {
 void start(){if(loading)return;loading=true;stopping=false;cacheRoot=appDir();if(!gdipToken){GdiplusStartupInput i;GdiplusStartup(&gdipToken,&i,nullptr);}loader=std::thread(load);}
@@ -171,7 +169,7 @@ void draw(HDC dc,int l,int r,int bottom){
   rowScroll[row]+=(rowScrollTarget[row]-rowScroll[row])*0.28f;
   if(std::abs(rowScrollTarget[row]-rowScroll[row])<0.5f)rowScroll[row]=rowScrollTarget[row];
   int posterTop=y+39;int rowClip=SaveDC(dc);IntersectClipRect(dc,rowLeft,posterTop-3,rowRight,posterTop+posterH+31);
-  for(size_t i=0;i<sec.items.size();++i){
+  if(y+39+posterH+24<visibleTop||y>visibleBottom){y+=39+posterH+24+24;row++;continue;}\n  size_t first=(size_t)std::max(0.0f,std::floor((rowScroll[row]-(float)posterW)/(float)step));size_t last=(size_t)std::min((double)sec.items.size(),std::ceil((rowScroll[row]+(float)(rowRight-rowLeft)+(float)posterW)/(float)step));\n  static HFONT posterFont=CreateFontW(11,0,0,0,FW_MEDIUM,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");HGDIOBJ oldPosterFont=SelectObject(dc,posterFont);\n  for(size_t i=first;i<last;++i){
    const auto& m=sec.items[i];float center=(float)rowLeft+(float)i*step-rowScroll[row]+posterW*0.5f;
    float viewportCenter=(rowLeft+rowRight)*0.5f,halfViewport=std::max(1.0f,(rowRight-rowLeft)*0.5f);
    float distance=std::clamp((center-viewportCenter)/halfViewport,-1.0f,1.0f);
@@ -185,12 +183,10 @@ void draw(HDC dc,int l,int r,int bottom){
    RECT label{cardX,cardY+cardH,cardX+cardW,cardY+cardH+24};
    HBRUSH labelBrush=CreateSolidBrush(RGB(41,41,45));FillRect(dc,&label,labelBrush);DeleteObject(labelBrush);
    SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(245,245,247));
-   HFONT posterFont=CreateFontW(11,0,0,0,FW_MEDIUM,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
-   HGDIOBJ oldFont=SelectObject(dc,posterFont);RECT titleRect{label.left+5,label.top+2,label.right-5,label.bottom-2};
+   RECT titleRect{label.left+5,label.top+2,label.right-5,label.bottom-2};
    DrawTextW(dc,m.title.c_str(),(int)m.title.size(),&titleRect,DT_SINGLELINE|DT_VCENTER|DT_CENTER|DT_END_ELLIPSIS);
-   SelectObject(dc,oldFont);DeleteObject(posterFont);
   }
-  RestoreDC(dc,rowClip);
+  SelectObject(dc,oldPosterFont);RestoreDC(dc,rowClip);
   y+=39+posterH+24+24;row++;
  }
  RestoreDC(dc,saved);
