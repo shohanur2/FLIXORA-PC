@@ -36,6 +36,9 @@ bool loading=false;
 std::thread loader;
 int scrollOffset=0;
 ULONGLONG lastScrollAt=0;
+std::vector<float> rowScroll,rowScrollTarget;
+int dragRow=-1,dragStartX=0;
+float dragStartOffset=0;
 std::wstring widen(const std::string& s){if(s.empty())return {};int n=MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,nullptr,0);if(n<=1)return {};std::wstring o((size_t)n,L'\\0');MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,o.data(),n);o.resize((size_t)n-1);return o;}
 std::string narrow(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,nullptr,0,nullptr,nullptr);if(n<=1)return {};std::string o((size_t)n,'\\0');WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,o.data(),n,nullptr,nullptr);o.resize((size_t)n-1);return o;}
 std::wstring field(JsonObject o,const wchar_t* k){try{auto value=o.GetNamedString(k,L"");return std::wstring(value.c_str());}catch(...){return {};}}
@@ -110,6 +113,21 @@ namespace flixora_home {
 void start(){if(loading)return;loading=true;stopping=false;cacheRoot=appDir();if(!gdipToken){GdiplusStartupInput i;GdiplusStartup(&gdipToken,&i,nullptr);}loader=std::thread(load);}
 void stop(){stopping=true;if(loader.joinable())loader.join();imageCache.clear();if(gdipToken){GdiplusShutdown(gdipToken);gdipToken=0;}}
 void scroll(int delta){scrollOffset=std::max(0,scrollOffset-delta/3);lastScrollAt=GetTickCount64();}
+bool pointerDown(int x,int y,int l,int r){
+ std::vector<Section> ss;{std::lock_guard<std::mutex> lock(gate);ss=sections;}
+ int rowY=492-scrollOffset;int row=0;const int rowLeft=l+18,rowRight=r-8;
+ for(auto const& sec:ss){if(sec.banner||sec.items.empty())continue;
+  int top=rowY+39;
+  if(y>=rowY&&y<=top+180&&x>=rowLeft&&x<=rowRight){
+   if(rowScrollTarget.size()<=row)rowScrollTarget.resize(row+1,0.0f);
+   dragRow=(int)row;dragStartX=x;dragStartOffset=rowScrollTarget[row];return true;
+  }
+  rowY+=39+156+24+24;row++;
+ }
+ return false;
+}
+void pointerMove(int x){if(dragRow>=0&&(size_t)dragRow<rowScrollTarget.size())rowScrollTarget[dragRow]=std::max(0.0f,dragStartOffset+(float)(dragStartX-x));}
+bool pointerUp(){bool was=dragRow>=0;dragRow=-1;return was;}
 void draw(HDC dc,int l,int r,int bottom){
  std::vector<Section> ss;std::vector<Media> hs;{std::lock_guard<std::mutex> lock(gate);ss=sections;hs=heroes;}
  int w=r-l;
@@ -143,9 +161,36 @@ void draw(HDC dc,int l,int r,int bottom){
  text(dc,center,hero.bottom-39,L"▶  Watch now       +  Saved       ⓘ  Details",13,RGB(255,255,255),true);
  std::wstring dots;for(size_t i=0;i<std::min<size_t>(hs.size(),7);++i)dots+=(i==index?L"●  ":L"○  ");text(dc,center,hero.bottom-15,dots,9,RGB(245,210,130));SetTextAlign(dc,oldAlign);
  int y=492-scrollOffset;int visibleTop=470,visibleBottom=bottom;int saved=SaveDC(dc);IntersectClipRect(dc,l,visibleTop,r,visibleBottom);
- for(auto const& s:ss){if(s.banner||s.items.empty())continue;text(dc,l+18,y,s.title,19,RGB(245,245,245),true);y+=31;int x=l+18;
-  for(auto const& m:s.items){if(x+116>r-8)break;RECT p{x,y,x+104,y+151};image(dc,m.cover,p);if(m.cover.empty()){}text(dc,x,y+155,m.title.substr(0,18),11,RGB(240,240,240));x+=116;}
-  y+=190;
+ size_t row=0;const int rowLeft=l+18,rowRight=r-8,posterW=104,posterH=156,gap=10,step=posterW+gap;
+ for(auto const& sec:ss){if(sec.banner||sec.items.empty())continue;
+  if(rowScroll.size()<=row){rowScroll.resize(row+1,0.0f);rowScrollTarget.resize(row+1,0.0f);}
+  text(dc,l+18,y,sec.title,19,RGB(245,245,245),true);
+  float maxOffset=std::max(0.0f,(float)(sec.items.size()*step-gap-(rowRight-rowLeft)));
+  rowScrollTarget[row]=std::clamp(rowScrollTarget[row],0.0f,maxOffset);
+  rowScroll[row]+=(rowScrollTarget[row]-rowScroll[row])*0.28f;
+  if(std::abs(rowScrollTarget[row]-rowScroll[row])<0.5f)rowScroll[row]=rowScrollTarget[row];
+  int posterTop=y+39;int rowClip=SaveDC(dc);IntersectClipRect(dc,rowLeft,posterTop-3,rowRight,posterTop+posterH+31);
+  for(size_t i=0;i<sec.items.size();++i){
+   const auto& m=sec.items[i];float center=(float)rowLeft+(float)i*step-rowScroll[row]+posterW*0.5f;
+   float viewportCenter=(rowLeft+rowRight)*0.5f,halfViewport=std::max(1.0f,(rowRight-rowLeft)*0.5f);
+   float distance=std::clamp((center-viewportCenter)/halfViewport,-1.0f,1.0f);
+   float scale=1.0f-std::abs(distance)*0.055f;
+   float perspective=std::cos(std::abs(distance)*0.1745329f);
+   int cardW=std::max(1,(int)(posterW*scale*perspective)),cardH=std::max(1,(int)(posterH*scale));
+   int cardX=(int)(center-cardW*0.5f),cardY=posterTop+(posterH-cardH)/2;
+   RECT card{cardX,cardY,cardX+cardW,cardY+cardH};
+   HBRUSH back=CreateSolidBrush(RGB(28,28,32));FillRect(dc,&card,back);DeleteObject(back);
+   image(dc,m.cover,card,true);
+   RECT label{cardX,cardY+cardH,cardX+cardW,cardY+cardH+24};
+   HBRUSH labelBrush=CreateSolidBrush(RGB(41,41,45));FillRect(dc,&label,labelBrush);DeleteObject(labelBrush);
+   SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(245,245,247));
+   HFONT posterFont=CreateFontW(11,0,0,0,FW_MEDIUM,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
+   HGDIOBJ oldFont=SelectObject(dc,posterFont);RECT titleRect{label.left+5,label.top+2,label.right-5,label.bottom-2};
+   DrawTextW(dc,m.title.c_str(),(int)m.title.size(),&titleRect,DT_SINGLELINE|DT_VCENTER|DT_CENTER|DT_END_ELLIPSIS);
+   SelectObject(dc,oldFont);DeleteObject(posterFont);
+  }
+  RestoreDC(dc,rowClip);
+  y+=39+posterH+24+24;row++;
  }
  RestoreDC(dc,saved);
 }
