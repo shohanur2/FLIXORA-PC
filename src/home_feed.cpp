@@ -14,6 +14,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <unordered_map>
