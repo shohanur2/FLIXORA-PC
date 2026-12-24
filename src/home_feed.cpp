@@ -101,7 +101,7 @@ void load(){
   std::filesystem::create_directories(cacheRoot+L"\\images");
   auto feed=cacheRoot+L"\\home.json";
   // Paint the last successful feed immediately; refresh it from the API afterward.
-  try{std::ifstream cached(feed,std::ios::binary);if(cached){std::string saved((std::istreambuf_iterator<char>(cached)),std::istreambuf_iterator<char>());if(!saved.empty()&&publishFeed(saved))preloadImages();}}catch(...){}
+  try{std::ifstream cached(feed,std::ios::binary);if(cached){std::string saved((std::istreambuf_iterator<char>(cached)),std::istreambuf_iterator<char>());if(!saved.empty())publishFeed(saved);}}catch(...){}
   if(stopping)return;
   HMODULE dll=LoadLibraryW(L"sparkbox_ffi.dll");if(!dll)return;
   using Home=char*(*)();using Free=void(*)(char*);
