@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 3.16)
 project(FLIXORA_PC LANGUAGES CXX)
 
+# Statically link the MSVC runtime so the installed app does not need the
+# user to download or install the Visual C++ Redistributable separately.
+if(MSVC)
+  cmake_policy(SET CMP0091 NEW)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 if(NOT WIN32)
   message(FATAL_ERROR "FLIXORA PC currently targets Windows only.")
 endif()
