@@ -1,6 +1,8 @@
 #include "home_feed.h"
 #include <windows.h>
 #include <winhttp.h>
+#include <objidl.h>
+#include <propidl.h>
 #include <gdiplus.h>
 #include <winrt/Windows.Data.Json.h>
 #include <filesystem>
