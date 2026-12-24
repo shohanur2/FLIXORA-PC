@@ -35,6 +35,7 @@ std::atomic<bool> stopping{false};
 bool loading=false;
 std::thread loader;
 int scrollOffset=0;
+ULONGLONG lastScrollAt=0;
 std::wstring widen(const std::string& s){if(s.empty())return {};int n=MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,nullptr,0);if(n<=1)return {};std::wstring o((size_t)n,L'\\0');MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,o.data(),n);o.resize((size_t)n-1);return o;}
 std::string narrow(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,nullptr,0,nullptr,nullptr);if(n<=1)return {};std::string o((size_t)n,'\\0');WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,o.data(),n,nullptr,nullptr);o.resize((size_t)n-1);return o;}
 std::wstring field(JsonObject o,const wchar_t* k){try{auto value=o.GetNamedString(k,L"");return std::wstring(value.c_str());}catch(...){return {};}}
@@ -94,12 +95,13 @@ void load(){
   for(auto const& u:urls){if(stopping)break;fetchImage(u);}
  }catch(...){}
 }
-void image(HDC dc,const std::wstring& url,RECT r,bool crop=true){
+void image(HDC dc,const std::wstring& url,RECT r,bool crop=true,float opacity=1.0f){
  if(url.empty())return;
  try{auto file=cacheRoot+L"\\images\\"+urlName(url);if(!std::filesystem::exists(file))return;auto it=imageCache.find(url);if(it==imageCache.end()){auto loaded=std::make_shared<Bitmap>(file.c_str());if(loaded->GetLastStatus()!=Ok)return;it=imageCache.emplace(url,std::move(loaded)).first;}Bitmap* b=it->second.get();
   Graphics g(dc);g.SetInterpolationMode(InterpolationModeHighQualityBicubic);g.SetSmoothingMode(SmoothingModeAntiAlias);
   float sw=(float)b->GetWidth(),sh=(float)b->GetHeight(),dw=(float)(r.right-r.left),dh=(float)(r.bottom-r.top);if(sw<=0||sh<=0||dw<=0||dh<=0)return;
-  if(crop){float scale=std::max(dw/sw,dh/sh);float cw=dw/scale,ch=dh/scale;float sx=(sw-cw)/2,sy=(sh-ch)/2;g.DrawImage(b,Rect(r.left,r.top,(INT)dw,(INT)dh),sx,sy,cw,ch,UnitPixel);}else g.DrawImage(b,r.left,r.top,(INT)dw,(INT)dh);
+  ImageAttributes attributes;ColorMatrix matrix{};matrix.m[0][0]=matrix.m[1][1]=matrix.m[2][2]=matrix.m[3][3]=1.0f;matrix.m[4][4]=1.0f;matrix.m[3][3]=std::clamp(opacity,0.0f,1.0f);attributes.SetColorMatrix(&matrix,ColorMatrixFlagsDefault,ColorAdjustTypeBitmap);
+  if(crop){float scale=std::max(dw/sw,dh/sh);float cw=dw/scale,ch=dh/scale;float sx=(sw-cw)/2,sy=(sh-ch)/2;g.DrawImage(b,Rect(r.left,r.top,(INT)dw,(INT)dh),sx,sy,cw,ch,UnitPixel,&attributes);}else g.DrawImage(b,r.left,r.top,(INT)dw,(INT)dh,0,0,sw,sh,UnitPixel,&attributes);
  }catch(...){}
 }
 void text(HDC d,int x,int y,const std::wstring& s,int size,COLORREF color,bool bold=false){HFONT f=CreateFontW(size,0,0,0,bold?FW_BOLD:FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");auto old=SelectObject(d,f);SetBkMode(d,TRANSPARENT);SetTextColor(d,color);TextOutW(d,x,y,s.c_str(),(int)s.size());SelectObject(d,old);DeleteObject(f);}
@@ -107,22 +109,35 @@ void text(HDC d,int x,int y,const std::wstring& s,int size,COLORREF color,bool b
 namespace flixora_home {
 void start(){if(loading)return;loading=true;stopping=false;cacheRoot=appDir();if(!gdipToken){GdiplusStartupInput i;GdiplusStartup(&gdipToken,&i,nullptr);}loader=std::thread(load);}
 void stop(){stopping=true;if(loader.joinable())loader.join();imageCache.clear();if(gdipToken){GdiplusShutdown(gdipToken);gdipToken=0;}}
-void scroll(int delta){scrollOffset=std::max(0,scrollOffset-delta/3);}
+void scroll(int delta){scrollOffset=std::max(0,scrollOffset-delta/3);lastScrollAt=GetTickCount64();}
 void draw(HDC dc,int l,int r,int bottom){
  std::vector<Section> ss;std::vector<Media> hs;{std::lock_guard<std::mutex> lock(gate);ss=sections;hs=heroes;}
  int w=r-l;
  {HBRUSH b=CreateSolidBrush(RGB(23,23,27));HPEN p=CreatePen(PS_SOLID,1,RGB(42,42,46));auto ob=SelectObject(dc,b);auto op=SelectObject(dc,p);RoundRect(dc,l+12,22,r-12,70,24,24);SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(b);DeleteObject(p);}
  text(dc,l+32,37,L"⌕  Search movies, series, anime...",14,RGB(145,145,151));
  if(hs.empty()){text(dc,l+24,145,L"Loading your FLIXORA home...",18,RGB(190,190,190));if(!ss.empty()){}return;}
- static size_t index=0;static ULONGLONG lastSwitch=GetTickCount64(),transitionStart=0;
- ULONGLONG now=GetTickCount64();if(hs.size()>1&&!transitionStart&&now-lastSwitch>=8000)transitionStart=now;
+ static size_t index=0;static ULONGLONG lastSwitch=0,transitionStart=0,zoomStart=0;static bool wasScrolling=false;
+ ULONGLONG now=GetTickCount64();bool scrolling=lastScrollAt&&now-lastScrollAt<700;
+ if(!lastSwitch)lastSwitch=now;
+ if(scrolling){wasScrolling=true;zoomStart=now+1000;lastSwitch=now;}
+ else if(wasScrolling){wasScrolling=false;lastSwitch=now;zoomStart=now+1000;}
+ if(hs.size()>1&&!scrolling&&!transitionStart&&now-lastSwitch>=8000)transitionStart=now;
  size_t next=(index+1)%hs.size();RECT hero{l,94,r,470};int heroW=hero.right-hero.left;
- if(transitionStart&&hs.size()>1){float p=std::min(1.0f,(float)(now-transitionStart)/650.0f);int shift=(int)(heroW*p);auto a=hs[index],b=hs[next];RECT ra=hero;ra.left-=shift;ra.right-=shift;RECT rb=hero;rb.left+=heroW-shift;rb.right+=heroW-shift;image(dc,a.backdrop.empty()?a.cover:a.backdrop,ra);image(dc,b.backdrop.empty()?b.cover:b.backdrop,rb);if(p>=1.0f){index=next;transitionStart=0;lastSwitch=now;}}
- else image(dc,hs[index].backdrop.empty()?hs[index].cover:hs[index].backdrop,hero);
- Graphics shadeGraphics(dc);LinearGradientBrush shade(Point(0,hero.top+90),Point(0,hero.bottom),Color(0,0,0,0),Color(245,0,0,0));shadeGraphics.FillRectangle(&shade,hero.left,hero.top,hero.right-hero.left,hero.bottom-hero.top);
+ float zoom=1.0f;if(!scrolling&&zoomStart&&now>zoomStart)zoom=1.0f+0.08f*std::clamp((float)(now-zoomStart)/7000.0f,0.0f,1.0f);
+ int savedHero=SaveDC(dc);IntersectClipRect(dc,hero.left,hero.top,hero.right,hero.bottom);
+ auto heroUrl=[](const Media& m)->const std::wstring&{return m.cover.empty()?m.backdrop:m.cover;};
+ auto zoomRect=[&](RECT base,float z){int extraX=(int)((base.right-base.left)*(z-1.0f)*0.5f);int extraY=(int)((base.bottom-base.top)*(z-1.0f)*0.5f);base.left-=extraX;base.right+=extraX;base.top-=extraY;base.bottom+=extraY;return base;};
+ if(transitionStart&&hs.size()>1){
+  float p=std::clamp((float)(now-transitionStart)/650.0f,0.0f,1.0f);float fade=std::clamp((float)(now-transitionStart)/450.0f,0.0f,1.0f);int shift=(int)(heroW*p);
+  RECT outgoing=zoomRect(hero,zoom),incoming=zoomRect(hero,zoom);outgoing.left-=shift;outgoing.right-=shift;incoming.left+=heroW-shift;incoming.right+=heroW-shift;
+  image(dc,heroUrl(hs[index]),outgoing,true,1.0f-fade);image(dc,heroUrl(hs[next]),incoming,true,fade);
+  if(p>=1.0f){index=next;transitionStart=0;lastSwitch=now;zoomStart=now+1000;}
+ }else image(dc,heroUrl(hs[index]),zoomRect(hero,zoom));
+ RestoreDC(dc,savedHero);
+ Graphics shadeGraphics(dc);LinearGradientBrush shade(Point(0,hero.top+30),Point(0,hero.bottom),Color(0,0,0,0),Color(255,0,0,0));shadeGraphics.FillRectangle(&shade,hero.left,hero.top,hero.right-hero.left,hero.bottom-hero.top);
  const auto& h=hs[index];int oldAlign=SetTextAlign(dc,TA_CENTER);int center=(l+r)/2;
  text(dc,center,hero.bottom-142,h.title,27,RGB(255,255,255),true);
- std::wstring meta=L"FEATURED";if(!h.rating.empty())meta+=L"   ★ "+h.rating;if(!h.year.empty())meta+=L"   |   "+h.year;if(!h.genre.empty())meta+=L"   |   "+h.genre;
+ std::wstring meta=L"RELEASED";if(!h.rating.empty())meta+=L"   ★ "+h.rating;if(!h.year.empty())meta+=L"   |   "+h.year;if(!h.genre.empty())meta+=L"   |   "+h.genre;
  text(dc,center,hero.bottom-108,meta,13,RGB(250,225,166),true);
  text(dc,center,hero.bottom-80,h.description.substr(0,115),12,RGB(240,240,240));
  text(dc,center,hero.bottom-39,L"▶  Watch now       +  Saved       ⓘ  Details",13,RGB(255,255,255),true);
