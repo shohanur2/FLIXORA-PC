@@ -105,7 +105,7 @@ void image(HDC dc,const std::wstring& url,RECT r,bool crop=true,float opacity=1.
   Graphics g(dc);g.SetInterpolationMode(InterpolationModeHighQualityBicubic);g.SetSmoothingMode(SmoothingModeAntiAlias);
   float sw=(float)b->GetWidth(),sh=(float)b->GetHeight(),dw=(float)(r.right-r.left),dh=(float)(r.bottom-r.top);if(sw<=0||sh<=0||dw<=0||dh<=0)return;
   ImageAttributes attributes;ColorMatrix matrix{};matrix.m[0][0]=matrix.m[1][1]=matrix.m[2][2]=matrix.m[3][3]=1.0f;matrix.m[4][4]=1.0f;matrix.m[3][3]=std::clamp(opacity,0.0f,1.0f);attributes.SetColorMatrix(&matrix,ColorMatrixFlagsDefault,ColorAdjustTypeBitmap);
-  if(crop){float scale=std::max(dw/sw,dh/sh);float cw=dw/scale,ch=dh/scale;float sx=(sw-cw)/2,sy=(sh-ch)/2;g.DrawImage(b,Rect(r.left,r.top,(INT)dw,(INT)dh),sx,sy,cw,ch,UnitPixel,&attributes);}else g.DrawImage(b,r.left,r.top,(INT)dw,(INT)dh,0,0,sw,sh,UnitPixel,&attributes);
+  if(crop){float scale=std::max(dw/sw,dh/sh);float cw=dw/scale,ch=dh/scale;float sx=(sw-cw)/2,sy=(sh-ch)/2;g.DrawImage(b,RectF((REAL)r.left,(REAL)r.top,(REAL)dw,(REAL)dh),sx,sy,cw,ch,UnitPixel,&attributes);}else g.DrawImage(b,RectF((REAL)r.left,(REAL)r.top,(REAL)dw,(REAL)dh),0.0f,0.0f,sw,sh,UnitPixel,&attributes);
  }catch(...){}
 }
 void text(HDC d,int x,int y,const std::wstring& s,int size,COLORREF color,bool bold=false){HFONT f=CreateFontW(size,0,0,0,bold?FW_BOLD:FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");auto old=SelectObject(d,f);SetBkMode(d,TRANSPARENT);SetTextColor(d,color);TextOutW(d,x,y,s.c_str(),(int)s.size());SelectObject(d,old);DeleteObject(f);}
